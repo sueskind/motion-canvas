@@ -6,6 +6,7 @@ import {
   Button,
   ButtonSelect,
   Group,
+  Input,
   Label,
   Select,
   Separator,
@@ -17,6 +18,9 @@ import {Pane} from '../tabs';
 const SCENE_DESCRIPTION =
   'Render only the selected scene.\nThe range is ignored while a scene is selected.';
 
+const TERMINAL_DESCRIPTION =
+  'Renders whole scenes with the settings above, several at a time, in headless browsers. The range is ignored.\nRun it in the project directory while the editor is being served. Click to copy.';
+
 export function VideoSettings() {
   const {meta, project} = useApplication();
   const [processId, setProcess] = useStorage('main-action', 0);
@@ -27,6 +31,8 @@ export function VideoSettings() {
   const sceneNames = project.scenes.map(scene => scene.name);
   // The stored scene may have been renamed or removed since.
   const scene = sceneNames.includes(storedScene) ? storedScene : null;
+  const command =
+    `npm run render -- ${project.name}` + (scene ? ` --scene ${scene}` : '');
 
   return (
     <Pane title="Video Settings" id="settings-pane">
@@ -69,6 +75,18 @@ export function VideoSettings() {
             </Button>
           </Group>
         )}
+      </Expandable>
+      <Expandable title="Render from the terminal">
+        <Group title={TERMINAL_DESCRIPTION}>
+          <Input
+            readOnly
+            value={command}
+            onClick={event => {
+              event.currentTarget.select();
+              navigator.clipboard?.writeText(command).catch(() => {});
+            }}
+          />
+        </Group>
       </Expandable>
     </Pane>
   );
