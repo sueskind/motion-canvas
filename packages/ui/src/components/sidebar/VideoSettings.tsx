@@ -19,7 +19,7 @@ const SCENE_DESCRIPTION =
   'Render only the selected scene.\nThe range is ignored while a scene is selected.';
 
 const TERMINAL_DESCRIPTION =
-  'Renders whole scenes with the settings above, several at a time, in headless browsers. The range is ignored.\nRun it in the project directory while the editor is being served. Click to copy.';
+  'Renders whole scenes with the settings above in headless browsers. --jobs is how many of them render at the same time: one without it. The range is ignored.\nRun it in the project directory while the editor is being served. Click to copy.';
 
 export function VideoSettings() {
   const {meta, project} = useApplication();
@@ -31,8 +31,10 @@ export function VideoSettings() {
   const sceneNames = project.scenes.map(scene => scene.name);
   // The stored scene may have been renamed or removed since.
   const scene = sceneNames.includes(storedScene) ? storedScene : null;
+  // A single scene is a single job.
   const command =
-    `npm run render -- ${project.name}` + (scene ? ` --scene ${scene}` : '');
+    `npm run render -- ${project.name}` +
+    (scene ? ` --scene ${scene}` : ' --jobs 4');
 
   return (
     <Pane title="Video Settings" id="settings-pane">
