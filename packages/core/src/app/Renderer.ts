@@ -82,6 +82,31 @@ interface WaitTrim {
   held: [number, number][];
 }
 
+/**
+ * How often the render loop hands control back to the browser, in
+ * milliseconds.
+ */
+const REFRESH_INTERVAL = 1000 / 30;
+
+/**
+ * Let the browser handle its pending events and update the UI.
+ *
+ * @remarks
+ * A message is used instead of a zero-delay timeout because browsers delay
+ * nested timeouts by at least 4 ms, and by a second or more in a tab that is
+ * in the background.
+ */
+function yieldToBrowser(): Promise<void> {
+  return new Promise(resolve => {
+    const channel = new MessageChannel();
+    channel.port1.onmessage = () => {
+      channel.port1.close();
+      resolve();
+    };
+    channel.port2.postMessage(null);
+  });
+}
+
 function isIdle(scene: Scene | null): boolean {
   if (!scene) return true;
   const thread = (scene as Partial<Threadable>).onThreadChanged?.current;
@@ -330,9 +355,9 @@ export class Renderer {
           this.estimator.update(
             clampRemap(from, to, 0, 1, this.playback.frame),
           );
-          if (performance.now() - lastRefresh > 1 / 30) {
+          if (performance.now() - lastRefresh > REFRESH_INTERVAL) {
+            await yieldToBrowser();
             lastRefresh = performance.now();
-            await new Promise(resolve => setTimeout(resolve, 0));
           }
           if (this.playback.finished || this.playback.frame >= to) {
             finished = true;
