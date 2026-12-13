@@ -25,6 +25,7 @@ import {ValueDispatcher} from '@motion-canvas/core';
 import metaFile from './${metaFile}';
 import description from './${sceneFile}';
 description.name = '${name}';
+description.file = ${JSON.stringify(base)};
 metaFile.attach(description.meta);
 if (import.meta.hot) {
   description.onReplaced = import.meta.hot.data.onReplaced;

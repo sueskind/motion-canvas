@@ -23,8 +23,11 @@ const SKIP_CALLEE_NAMES = new Set([
   'animationGroup',
   '__mc_animationGroup',
 ]);
+// Added to the first line instead of in front of it, so that the line numbers
+// of the file stay what they are in the editor. The JSX transform reports
+// them as the source of a node.
 const IMPORT_LINE =
-  "import {animationGroup as __mc_animationGroup} from '@motion-canvas/core';\n";
+  "import {animationGroup as __mc_animationGroup} from '@motion-canvas/core'; ";
 
 export function animationGroupPlugin(): Plugin {
   return {

@@ -62,6 +62,15 @@ import type {ComponentChild, ComponentChildren, NodeConstructor} from './types';
 
 export type NodeState = NodeProps & Record<string, any>;
 
+/**
+ * A place in the code, as the JSX transform reports it.
+ */
+export interface NodeSource {
+  fileName: string;
+  lineNumber: number;
+  columnNumber: number;
+}
+
 export interface NodeProps {
   ref?: ReferenceReceiver<any>;
   children?: SignalValue<ComponentChildren>;
@@ -527,6 +536,11 @@ export class Node implements Promisable<Node> {
   public readonly properties = getPropertiesOf(this);
   public readonly key: string;
   public readonly creationStack?: string;
+  /**
+   * Where in the code the node is written, if it was created with JSX in a
+   * development build.
+   */
+  public creationSource?: NodeSource;
 
   public constructor({children, spawner, key, ...rest}: NodeProps) {
     const scene = useScene2D();

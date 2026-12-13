@@ -8,6 +8,7 @@ import type {Plugin} from '../plugin';
 import type {SignalValue} from '../signals';
 import type {Vector2} from '../types';
 import type {LifecycleEvents} from './LifecycleEvents';
+import type {Marks} from './Marks';
 import type {Random} from './Random';
 import type {SceneMetadata} from './SceneMetadata';
 import type {Shaders} from './Shaders';
@@ -49,6 +50,10 @@ export interface SceneDescription<T = unknown> {
    * The stack trace at the moment of creation.
    */
   stack?: string;
+  /**
+   * The file the scene is written in, if it was imported from one.
+   */
+  file?: string;
   /**
    * A list of plugins to include in the project.
    */
@@ -151,6 +156,10 @@ export interface Scene<T = unknown> {
   readonly shaders: Shaders;
   readonly slides: Slides;
   readonly sounds: Sounds;
+  /**
+   * The named points on the timeline of this scene.
+   */
+  readonly marks: Marks;
   readonly logger: Logger;
   readonly variables: Variables;
   readonly random: Random;
@@ -251,6 +260,15 @@ export interface Scene<T = unknown> {
    * @param description - If present, an updated version of the description.
    */
   reload(description?: SceneDescriptionReload<T>): void;
+
+  /**
+   * Take the length of the scene from an earlier calculation instead of
+   * running it. The scene then counts as cached.
+   *
+   * @param duration - The length of the scene in frames.
+   * @param transitionDuration - The length of its transition in frames.
+   */
+  assume(duration: number, transitionDuration?: number): void;
 
   /**
    * Recalculate the scene.

@@ -13,6 +13,7 @@ import {Vector2} from '../types';
 import {endPlayback, endScene, startPlayback, startScene} from '../utils';
 import {resetAnimationGroups} from '../flow/animationGroup';
 import {LifecycleEvents} from './LifecycleEvents';
+import {Marks} from './Marks';
 import {Random} from './Random';
 import {
   CachedSceneData,
@@ -50,6 +51,7 @@ export abstract class GeneratorScene<T>
   public readonly shaders: Shaders;
   public readonly slides: Slides;
   public readonly sounds: Sounds;
+  public readonly marks: Marks;
   public readonly variables: Variables;
   public random: Random;
   public creationStack?: string;
@@ -147,6 +149,7 @@ export abstract class GeneratorScene<T>
     this.shaders = new Shaders(this, description.sharedWebGLContext);
     this.slides = new Slides(this);
     this.sounds = new Sounds(this);
+    this.marks = new Marks(this);
 
     this.random = new Random(this.meta.seed.get());
     this.previousOnTop = false;
@@ -204,6 +207,28 @@ export abstract class GeneratorScene<T>
     }
     this.cached = false;
     this.reloaded.dispatch();
+  }
+
+  /**
+   * Take the length of the scene from an earlier calculation.
+   *
+   * @remarks
+   * The scene then counts as calculated without having been run, which lets
+   * the scenes after it be placed on the timeline. Its {@link marks} are those
+   * of its last actual run.
+   *
+   * @param duration - The length of the scene in frames.
+   * @param transitionDuration - The length of its transition in frames.
+   */
+  public assume(duration: number, transitionDuration = 0) {
+    const cached = this.cache.current;
+    this.cache.current = {
+      ...cached,
+      duration,
+      transitionDuration,
+      lastFrame: cached.firstFrame + duration,
+    };
+    this.cached = true;
   }
 
   public async recalculate(setFrame: (frame: number) => void) {

@@ -3,6 +3,8 @@ export * from './assets';
 export * from './corsProxy';
 export * from './editor';
 export * from './exporter';
+export * from './headless';
+export * from './marks';
 export * from './meta';
 export * from './projects';
 export * from './scenes';

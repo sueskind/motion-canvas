@@ -17,6 +17,7 @@ export * from './deprecate';
 export * from './errorToLog';
 export * from './experimentalLog';
 export * from './getContext';
+export * from './mark';
 export * from './math';
 export * from './proxyUtils';
 export * from './range';

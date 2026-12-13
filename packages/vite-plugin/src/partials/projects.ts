@@ -31,8 +31,11 @@ export function projectsPlugin({
         return;
       }
 
-      const [base] = id.split('?');
+      const [base, query] = id.split('?');
       const {name, dir} = path.posix.parse(base);
+      // `?project&only=<scene file>` is the project with that file as its
+      // only scene, whether the project lists it or not.
+      const only = new URLSearchParams(query).get('only');
 
       // Use the unique ProjectData name (meta "name" field or the project
       // url) instead of the file basename, so projects that share a file
@@ -72,7 +75,13 @@ import {${
       }} from '@motion-canvas/core';
 import {MetaFile} from '@motion-canvas/core';
         import metaFile from './${metaFile}';
-        import config from './${name}';
+        import ${only ? 'baseConfig' : 'config'} from './${name}';
+        ${
+          only
+            ? `import onlyScene from ${JSON.stringify(only + '?scene')};
+        const config = {...baseConfig, scenes: [onlyScene]};`
+            : ''
+        }
         import settings from 'virtual:settings.meta';
         export default ${runsInEditor ? 'await editorBootstrap' : 'bootstrap'}(
           '${projectName}',
