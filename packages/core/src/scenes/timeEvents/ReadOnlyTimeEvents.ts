@@ -34,6 +34,10 @@ export class ReadOnlyTimeEvents implements TimeEvents {
     return duration;
   }
 
+  public registerExternal() {
+    // do nothing
+  }
+
   /**
    * Called when the parent scene gets reloaded.
    */

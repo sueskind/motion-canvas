@@ -10,7 +10,7 @@ import {CanvasOutputMimeType} from '../types';
 import type {Exporter} from './Exporter';
 import {FrameEncoderPool} from './FrameEncoderPool';
 import type {Project} from './Project';
-import {RendererResult, RendererSettings} from './Renderer';
+import {RenderedScene, RendererResult, RendererSettings} from './Renderer';
 import {FileTypes} from './presets';
 
 /**
@@ -201,7 +201,7 @@ export class ImageExporter implements Exporter {
     this.send(exported);
   }
 
-  public async stop(result?: RendererResult) {
+  public async stop(result?: RendererResult, scenes: RenderedScene[] = []) {
     this.discardPending();
     const pool = this.pool;
     this.pool = null;
@@ -210,6 +210,20 @@ export class ImageExporter implements Exporter {
       // the rendering went well.
       await pool?.close(result !== RendererResult.Success);
       await Promise.all(this.uploads);
+      // Where the frames of each scene lie goes next to them, once they are
+      // all there: whoever finds this file can rely on the frames it lists.
+      for (const scene of scenes) {
+        await this.upload(
+          new TextEncoder().encode(JSON.stringify(scene, null, 1)).buffer,
+          this.getUploadUrl(
+            this.groupByScene
+              ? [this.projectName, scene.name]
+              : [this.projectName],
+            this.groupByScene ? 'frames' : `${scene.name}-frames`,
+            'application/json',
+          ),
+        );
+      }
     } catch (e: any) {
       this.error ??= e;
     }
@@ -281,8 +295,12 @@ export class ImageExporter implements Exporter {
     }
   }
 
-  private getUploadUrl(subDirectories: string[], name: string): string {
-    const params = new URLSearchParams({name, mimeType: this.fileType});
+  private getUploadUrl(
+    subDirectories: string[],
+    name: string,
+    mimeType: string = this.fileType,
+  ): string {
+    const params = new URLSearchParams({name, mimeType});
     for (const directory of subDirectories) {
       params.append('dir', directory);
     }

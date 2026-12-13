@@ -9,6 +9,17 @@ export interface SoundSettings {
   gain?: number;
   detune?: number;
   playbackRate?: number;
+  /**
+   * Text shown on the sound's clip on the timeline.
+   */
+  label?: string;
+  /**
+   * Called when the sound's clip is moved on the timeline, with the time in
+   * seconds, relative to the beginning of the project, it was moved to.
+   * Without it the clip cannot be moved. Returns `false` if the move changed
+   * nothing, so that the timeline can put the clip back where it was.
+   */
+  move?: (offset: number) => boolean | void;
 }
 
 export interface Sound extends SoundSettings {
@@ -75,6 +86,33 @@ export class SoundBuilder {
    */
   public playbackRate(rate: number): this {
     this.settings.playbackRate = rate > 0 ? rate : 1;
+    return this;
+  }
+
+  /**
+   * Show a text on the sound's clip on the timeline, such as what is said
+   * in it.
+   *
+   * @param text - The text to show.
+   */
+  public label(text: string): this {
+    this.settings.label = text;
+    return this;
+  }
+
+  /**
+   * Let the sound's clip be moved on the timeline.
+   *
+   * @remarks
+   * Where a sound plays is decided by the scene, so the scene has to take
+   * the move into account the next time it runs.
+   *
+   * @param handler - Called with the time in seconds, relative to the
+   *                  beginning of the project, the clip was moved to.
+   *                  Returns `false` if that changed nothing.
+   */
+  public onMove(handler: (offset: number) => boolean | void): this {
+    this.settings.move = handler;
     return this;
   }
 

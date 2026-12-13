@@ -1,6 +1,6 @@
 import {Signal, useSignal} from '@preact/signals';
-import {ComponentChildren, createContext} from 'preact';
-import {Ref, useContext, useEffect, useRef} from 'preact/hooks';
+import {ComponentChildren, Ref, createContext} from 'preact';
+import {useContext, useEffect, useRef} from 'preact/hooks';
 import {MouseButton} from '../utils';
 import {useApplication} from './application';
 

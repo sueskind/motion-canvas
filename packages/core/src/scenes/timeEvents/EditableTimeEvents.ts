@@ -31,6 +31,15 @@ export class EditableTimeEvents implements TimeEvents {
   }
 
   public set(name: string, offset: number, preserve = true) {
+    const external = this.registeredEvents.get(name);
+    if (external?.external) {
+      // Its time is not ours to change: whoever registered it decides.
+      if (external.offset !== offset) {
+        external.move?.(external.initialTime + offset, preserve);
+      }
+      return;
+    }
+
     let event = this.lookup.get(name);
     if (!event || event.offset === offset) {
       return;
@@ -108,6 +117,34 @@ export class EditableTimeEvents implements TimeEvents {
     return event.offset;
   }
 
+  public registerExternal(
+    name: string,
+    initialTime: number,
+    targetTime: number,
+    move?: (targetTime: number, preserve: boolean) => boolean | void,
+    earliest?: number,
+  ) {
+    if (this.collisionLookup.has(name)) {
+      this.scene.logger.error({
+        message: `name "${name}" has already been used for another event name.`,
+        stack: new Error().stack,
+      });
+      return;
+    }
+
+    this.collisionLookup.add(name);
+    this.registeredEvents.set(name, {
+      name,
+      initialTime,
+      targetTime,
+      offset: Math.max(0, targetTime - initialTime),
+      stack: new Error().stack,
+      external: true,
+      move,
+      earliest,
+    });
+  }
+
   /**
    * Called when the parent scene gets reloaded.
    */
@@ -123,17 +160,17 @@ export class EditableTimeEvents implements TimeEvents {
     this.preserveTiming = true;
     this.events.current = [...this.registeredEvents.values()];
 
+    // External events are not ours to store.
+    const stored = this.events.current.filter(event => !event.external);
     if (
       this.didEventsChange ||
-      (this.previousReference?.length ?? 0) !== this.events.current.length
+      (this.previousReference?.length ?? 0) !== stored.length
     ) {
       this.didEventsChange = false;
-      this.previousReference = [...this.registeredEvents.values()].map(
-        event => ({
-          name: event.name,
-          targetTime: event.targetTime,
-        }),
-      );
+      this.previousReference = stored.map(event => ({
+        name: event.name,
+        targetTime: event.targetTime,
+      }));
       this.scene.meta.timeEvents.set(this.previousReference);
     }
   };

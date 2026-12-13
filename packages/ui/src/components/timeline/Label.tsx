@@ -16,10 +16,21 @@ export function Label({event, scene}: LabelProps) {
   const {framesToPercents, pixelsToFrames} = useTimelineContext();
   const {player} = useApplication();
   const [eventTime, setEventTime] = useState(event.offset);
+  const [alone, setAlone] = useState(false);
+  // An event of the scene waits at least until the animation gets there.
+  // One that is moved by its owner may be put earlier, as far as its owner
+  // allows: what leads up to it is then expected to make room.
+  const least = !event.move
+    ? 0
+    : alone || event.earliest === undefined
+      ? -event.initialTime
+      : event.earliest - event.initialTime;
 
+  // Every run of the scene registers its events anew. An external event is
+  // put where that run left it, also when its offset came out the same.
   useLayoutEffect(() => {
     setEventTime(event.offset);
-  }, [event.offset]);
+  }, [event.offset, event.external ? event : null]);
 
   return (
     <>
@@ -32,10 +43,13 @@ export function Label({event, scene}: LabelProps) {
         onPointerDown={e => {
           e.preventDefault();
           if (e.button === 0) {
+            // Its time is not stored in the scene: only its owner can move it.
+            if (event.external && !event.move) return;
             e.stopPropagation();
             e.currentTarget.setPointerCapture(e.pointerId);
+            setAlone(e.shiftKey);
             labelClipDraggingLeftSignal.value =
-              event.initialTime + Math.max(0, eventTime);
+              event.initialTime + Math.max(least, eventTime);
           } else if (e.button === 1) {
             player.requestSeek(
               scene.firstFrame +
@@ -50,7 +64,8 @@ export function Label({event, scene}: LabelProps) {
               eventTime +
               player.status.framesToSeconds(pixelsToFrames(e.movementX));
             labelClipDraggingLeftSignal.value =
-              event.initialTime + Math.max(0, newTime);
+              event.initialTime + Math.max(least, newTime);
+            setAlone(e.shiftKey);
             setEventTime(newTime);
           }
         }}
@@ -58,9 +73,17 @@ export function Label({event, scene}: LabelProps) {
           if (e.button === 0) {
             e.currentTarget.releasePointerCapture(e.pointerId);
             labelClipDraggingLeftSignal.value = null;
-            const newFrame = Math.max(0, eventTime);
+            const newFrame = Math.max(least, eventTime);
             setEventTime(newFrame);
-            if (event.offset !== newFrame) {
+            if (event.move) {
+              // Moved by its owner; if that changes nothing, it goes back.
+              const moved =
+                event.offset !== newFrame &&
+                event.move(event.initialTime + newFrame, e.shiftKey) !== false;
+              if (!moved) {
+                setEventTime(event.offset);
+              }
+            } else if (event.offset !== newFrame) {
               scene.timeEvents.set(event.name, newFrame, e.shiftKey);
             }
           }
@@ -71,7 +94,7 @@ export function Label({event, scene}: LabelProps) {
           left: `${framesToPercents(
             scene.firstFrame +
               scene.playback.secondsToFrames(
-                event.initialTime + Math.max(0, eventTime),
+                event.initialTime + Math.max(least, eventTime),
               ),
           )}%`,
         }}

@@ -388,4 +388,28 @@
   translate: 0 2px;
   padding: 0 8px;
   background-color: var(--surface-color-hover);
+  // One line, cut off where the clip ends.
+  box-sizing: border-box;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+// What is said in the clip, along its lower edge.
+.audioText {
+  position: absolute;
+  left: 0;
+  bottom: 2px;
+  box-sizing: border-box;
+  max-width: 100%;
+  padding: 0 8px;
+  z-index: 1;
+  pointer-events: none;
+  font-size: 12px;
+  line-height: 16px;
+  color: rgba(255, 255, 255, 0.72);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }

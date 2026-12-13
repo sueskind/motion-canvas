@@ -1,7 +1,11 @@
 import type {MetaField} from '../meta';
 import type {Sound} from '../scenes';
 import type {Project} from './Project';
-import type {RendererResult, RendererSettings} from './Renderer';
+import type {
+  RenderedScene,
+  RendererResult,
+  RendererSettings,
+} from './Renderer';
 
 /**
  * The static interface for exporters.
@@ -103,6 +107,9 @@ export interface Exporter {
    * clean-up.
    *
    * @param result - The result of the rendering.
+   * @param scenes - Where the exported frames of each scene lie, if the
+   *                 rendering left out the frames in which nothing moves
+   *                 (see {@link RendererSettings.holds}) and went well.
    */
-  stop?(result: RendererResult): Promise<void>;
+  stop?(result: RendererResult, scenes?: RenderedScene[]): Promise<void>;
 }

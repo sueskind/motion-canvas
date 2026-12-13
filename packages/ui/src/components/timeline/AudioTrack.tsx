@@ -93,20 +93,71 @@ interface AudioClipProps extends JSX.HTMLAttributes<HTMLDivElement> {
   realPlaybackRate?: number;
   hoverable?: boolean;
   editable?: boolean;
+  label?: string;
+  move?: (offset: number) => boolean | void;
+  gain?: number;
+  detune?: number;
+  playbackRate?: number;
 }
 
 export function AudioClip({
   audio,
-  offset,
+  offset: placedOffset,
   start = 0,
   end = Infinity,
   realPlaybackRate = 1,
   hoverable,
   editable,
+  label,
+  move,
+  // Settings of a sound that are of no use to the element.
+  gain: _gain,
+  detune: _detune,
+  playbackRate: _playbackRate,
   className,
   ...props
 }: AudioClipProps) {
   const {player} = useApplication();
+  const {pixelsToSeconds} = useTimelineContext();
+  // A clip that can be moved is moved like the main audio track: with SHIFT
+  // held, so that a plain click on it still moves the playhead. It follows
+  // the pointer until it is let go.
+  const modifiers = useModifiers();
+  const movable = !!move && modifiers.value.shift;
+  const [dragged, setDragged] = useState<number | null>(null);
+  // Every run of the scene places its sounds anew: the clip then shows
+  // where that run put it, also when that is where it was before.
+  useLayoutEffect(() => {
+    setDragged(null);
+  }, [placedOffset, move]);
+  const offset = placedOffset + (dragged ?? 0);
+  const dragHandlers: JSX.HTMLAttributes<HTMLDivElement> = move
+    ? {
+        onPointerDown: e => {
+          if (!movable || e.button !== MouseButton.Left) return;
+          e.preventDefault();
+          e.stopPropagation();
+          e.currentTarget.setPointerCapture(e.pointerId);
+          setDragged(0);
+        },
+        onPointerMove: e => {
+          if (
+            dragged !== null &&
+            e.currentTarget.hasPointerCapture(e.pointerId)
+          ) {
+            e.stopPropagation();
+            setDragged(dragged + pixelsToSeconds(e.movementX));
+          }
+        },
+        onPointerUp: e => {
+          if (e.button !== MouseButton.Left || dragged === null) return;
+          e.currentTarget.releasePointerCapture(e.pointerId);
+          if (dragged === 0 || move(placedOffset + dragged) === false) {
+            setDragged(null);
+          }
+        },
+      }
+    : {};
   const audioData = useSubscribableValue(
     player.audioResources.get(audio).onData,
   );
@@ -239,14 +290,19 @@ export function AudioClip({
       className={clsx(
         styles.audioClip,
         hoverable && styles.hoverable,
-        editable && styles.editable,
+        (editable || movable || dragged !== null) && styles.editable,
         className,
       )}
       style={wrapperStyle}
+      title={label}
+      {...dragHandlers}
       {...props}
     >
       {hoverable && waveformWidth > 8 && (
         <div className={styles.audioLabel}>{audio}</div>
+      )}
+      {label && waveformWidth > 8 && (
+        <div className={styles.audioText}>{label}</div>
       )}
       {waveformVisible && waveformWidth > 8 && (
         <canvas
