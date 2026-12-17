@@ -139,11 +139,18 @@ export class Sounds {
   }
   private readonly sounds = new ValueDispatcher<Sound[]>([]);
   private registeredSounds: Sound[] = [];
+  /**
+   * The sounds of the scene's last complete run, with their offsets counted
+   * from the start of the scene.
+   */
+  private calculatedSounds: Sound[] = [];
 
   public constructor(private readonly scene: Scene) {
     this.scene.onReset.subscribe(this.reset);
     this.scene.onReloaded.subscribe(this.reset);
     this.scene.onRecalculated.subscribe(this.handleRecalculated);
+    // The scene moves when one before it changes its length.
+    this.scene.onCacheChanged.subscribe(this.place, false);
   }
 
   public add(settings: SoundSettings, offset?: number) {
@@ -158,12 +165,45 @@ export class Sounds {
     });
   }
 
+  /**
+   * The sounds the scene's current run has played so far.
+   */
   public getSounds(): readonly Sound[] {
     return this.registeredSounds;
   }
 
+  /**
+   * The sounds of the scene's last complete run, placed where the scene begins
+   * now.
+   *
+   * @remarks
+   * Unlike {@link getSounds}, these do not depend on how far the scene was run
+   * since: a seek starts it anew, and a scene that is not recalculated keeps
+   * what its last calculation played.
+   */
+  public getCalculatedSounds(): readonly Sound[] {
+    return this.sounds.current;
+  }
+
+  private start() {
+    return this.scene.playback.framesToSeconds(this.scene.firstFrame);
+  }
+
   private handleRecalculated = () => {
-    this.sounds.current = [...this.registeredSounds];
+    const start = this.start();
+    this.calculatedSounds = this.registeredSounds.map(sound => ({
+      ...sound,
+      offset: sound.offset - start,
+    }));
+    this.place();
+  };
+
+  private place = () => {
+    const start = this.start();
+    this.sounds.current = this.calculatedSounds.map(sound => ({
+      ...sound,
+      offset: sound.offset + start,
+    }));
   };
 
   private reset = () => {

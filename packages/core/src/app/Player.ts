@@ -377,6 +377,10 @@ export class Player {
     this.requestedSeek = -1;
     this.requestedRender = false;
 
+    // A recalculation runs through the whole project and leaves the playback
+    // at its end: that is not the end of playing.
+    const recalculating = this.requestedRecalculation;
+
     // Recalculate the project if necessary
     if (this.requestedRecalculation) {
       if (state.seek < 0) {
@@ -388,7 +392,7 @@ export class Player {
 
         const sounds: Sound[] = [];
         for (const scene of this.playback.onScenesRecalculated.current) {
-          sounds.push(...scene.sounds.getSounds());
+          sounds.push(...scene.sounds.getCalculatedSounds());
         }
         await this.audioPool.setupPool(sounds);
 
@@ -416,7 +420,8 @@ export class Player {
     // Seek to the beginning if looping is enabled
     if (
       state.loop &&
-      (state.seek > this.endFrame || (this.finished && !state.paused)) &&
+      (state.seek > this.endFrame ||
+        (!recalculating && this.finished && !state.paused)) &&
       this.startFrame !== this.endTime
     ) {
       state.seek = this.startFrame;
