@@ -89,6 +89,31 @@ export class AudioManagerPool {
     }
   }
 
+  /**
+   * A sound that plays at the given time, for the animation to catch up with
+   * when it falls behind.
+   *
+   * @param time - The time of the animation, in seconds.
+   *
+   * @returns The manager of the sound, or `null` if none plays.
+   */
+  public clock(time: number): AudioManager | null {
+    if (this.paused) return null;
+    for (const manager of this.managers.values()) {
+      // Its own time has to be within the sound as well: right after it
+      // started, an element may still report where it was before.
+      if (
+        manager.isReady() &&
+        manager.isPlaying() &&
+        manager.isInRange(time) &&
+        manager.isInRange(manager.getTime())
+      ) {
+        return manager;
+      }
+    }
+    return null;
+  }
+
   public spawn() {
     return new AudioManager(this.logger, this.context);
   }

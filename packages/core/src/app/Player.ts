@@ -442,6 +442,12 @@ export class Player {
 
   private async run() {
     const state = await this.prepare();
+    // Without the project's audio, a sound of a scene that plays now is what
+    // the animation catches up with when it falls behind.
+    const sound =
+      this.audio.isReady() && this.audio.isInRange(this.status.time)
+        ? null
+        : this.audioPool.clock(this.status.time);
     const previousState = this.playback.state;
     this.playback.state = state.paused
       ? PlaybackState.Paused
@@ -491,6 +497,18 @@ export class Player {
         this.audio.getTime() - MAX_AUDIO_DESYNC
     ) {
       const seekFrame = this.status.secondsToFrames(this.audio.getTime());
+      await this.playback.seek(seekFrame);
+    }
+    // Skip frames to catch up with a sound of the scenes. Unlike the project's
+    // audio, the sound is never moved to the animation: a sound that has just
+    // started reports its time late, and moving it would make it stutter.
+    else if (
+      sound &&
+      state.speed === 1 &&
+      this.status.framesToSeconds(this.playback.frame + 1) <
+        sound.getTime() - MAX_AUDIO_DESYNC
+    ) {
+      const seekFrame = this.status.secondsToFrames(sound.getTime());
       await this.playback.seek(seekFrame);
     }
     // Simply move forward one frame

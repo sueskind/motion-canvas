@@ -248,7 +248,7 @@ export class Renderer {
   }
   private readonly frame = new ValueDispatcher(0);
 
-  public readonly stage = new Stage();
+  public readonly stage = new Stage({willReadFrequently: true});
   public readonly estimator = new TimeEstimator();
 
   private readonly lock = new Semaphore();

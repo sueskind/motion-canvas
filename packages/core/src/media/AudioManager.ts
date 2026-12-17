@@ -11,6 +11,8 @@ export class AudioManager {
   private duration?: number;
   private gainNode?: GainNode;
   private sourceNode?: MediaElementAudioSourceNode;
+  /** The gain of the sound, while it is not past the end of its trim. */
+  private level = 1;
 
   public constructor(
     private readonly logger: Logger,
@@ -19,10 +21,13 @@ export class AudioManager {
     if (import.meta.hot) {
       import.meta.hot.on('motion-canvas:assets', ({urls}) => {
         if (this.source && urls.includes(this.source)) {
-          this.setSource(this.source);
+          this.setSource(this.source, true);
         }
       });
     }
+    // When the audio actually starts, after a seek or after waiting for data.
+    this.audioElement.addEventListener('playing', () => this.scheduleEnd());
+    this.audioElement.addEventListener('seeked', () => this.scheduleEnd());
   }
 
   public setSound(sound: Sound) {
@@ -39,8 +44,9 @@ export class AudioManager {
       this.gainNode.connect(this.context.destination);
     }
 
-    this.gainNode.gain.value = Math.pow(10, (sound.gain ?? 0) / 10);
+    this.level = Math.pow(10, (sound.gain ?? 0) / 10);
     this.setPlaybackRate(sound.realPlaybackRate, true);
+    this.scheduleEnd();
   }
 
   public getTime() {
@@ -49,6 +55,40 @@ export class AudioManager {
 
   public setTime(value: number) {
     this.audioElement.currentTime = this.toRelativeTime(value);
+    this.scheduleEnd();
+  }
+
+  /**
+   * Whether the audio is playing and its time can be trusted: not paused,
+   * not seeking, and with enough data to go on.
+   */
+  public isPlaying() {
+    return (
+      !this.audioElement.paused &&
+      !this.audioElement.seeking &&
+      this.audioElement.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA
+    );
+  }
+
+  /**
+   * Silences the audio where its trim ends, on the clock of the audio.
+   *
+   * @remarks
+   * The element plays the whole file in real time and is only paused once the
+   * animation reaches the end of the trim. When the animation lags behind,
+   * what follows in the file would be heard in the meantime.
+   */
+  private scheduleEnd() {
+    if (!this.gainNode) return;
+    const gain = this.gainNode.gain;
+    const now = this.context.currentTime;
+    gain.cancelScheduledValues(0);
+    gain.setValueAtTime(this.level, now);
+    if (this.duration === undefined || this.audioElement.paused) return;
+    const end = (this.start ?? 0) + this.duration;
+    const left =
+      (end - this.audioElement.currentTime) / this.audioElement.playbackRate;
+    gain.setValueAtTime(0, now + Math.max(0, left));
   }
 
   public setTrim(start?: number, end?: number) {
@@ -81,7 +121,14 @@ export class AudioManager {
     return this.source;
   }
 
-  public setSource(src: string) {
+  /**
+   * @param src - The address of the audio file.
+   * @param reload - Whether to load the file again if it is the same one.
+   *                 Loading it again throws away what is buffered, and the
+   *                 time that was set.
+   */
+  public setSource(src: string, reload = false) {
+    if (src === this.source && !reload) return;
     this.source = src;
     this.audioElement.src = src;
   }
@@ -124,10 +171,12 @@ export class AudioManager {
     if (this.source && this.audioElement.paused !== isPaused) {
       if (isPaused) {
         this.audioElement.pause();
+        this.scheduleEnd();
       } else if (this.audioElement.currentTime < this.audioElement.duration) {
         try {
           await this.audioElement.play();
           this.error = false;
+          this.scheduleEnd();
           return true;
         } catch (e: any) {
           if (!this.error) {
@@ -142,6 +191,7 @@ export class AudioManager {
   }
 
   public dispose() {
+    this.source = null;
     this.audioElement.pause();
     this.audioElement.src = '';
     this.audioElement.load();

@@ -34,14 +34,21 @@ export class Stage {
     return this.size.scale(this.resolutionScale);
   }
 
-  public constructor() {
+  /**
+   * @param options - `willReadFrequently`: whether the pixels of the final
+   *                  canvas are read back, as when frames are exported. The
+   *                  browser then keeps that canvas in main memory, which makes
+   *                  showing it slower: Chromium copies every frame from the
+   *                  GPU and back.
+   */
+  public constructor(options: {willReadFrequently?: boolean} = {}) {
     this.finalBuffer = document.createElement('canvas');
     this.currentBuffer = document.createElement('canvas');
     this.previousBuffer = document.createElement('canvas');
 
     const colorSpace = this.colorSpace;
     this.context = getContext(
-      {colorSpace, willReadFrequently: true},
+      {colorSpace, willReadFrequently: options.willReadFrequently ?? false},
       this.finalBuffer,
     );
     this.currentContext = getContext({colorSpace}, this.currentBuffer);

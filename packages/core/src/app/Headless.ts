@@ -49,7 +49,7 @@ export interface HeadlessDuration {
 export class Headless {
   public readonly playback: PlaybackManager;
   public readonly status: PlaybackStatus;
-  public readonly stage = new Stage();
+  public readonly stage = new Stage({willReadFrequently: true});
   public readonly scenes: Scene[] = [];
   /**
    * Everything the project has logged since it was loaded here.
